@@ -102,36 +102,47 @@ app.post('/api/applications', [
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-      return res.status(400).json({ success: false, errors: errors.array() });
+      return res.status(400).json({ 
+        success: false, 
+        error: 'Validation failed',
+        errors: errors.array() 
+      });
     }
 
-    const { name, email, phone, program } = req.body;
+    const { name, email, cetScore, cetRank, program } = req.body;
     
     // Check if email already exists
     const [existing] = await db.execute('SELECT id FROM students WHERE email = ?', [email]);
     if (existing.length > 0) {
-      return res.status(400).json({ success: false, error: 'Email already registered' });
+      return res.status(400).json({ 
+        success: false, 
+        error: 'Email already registered' 
+      });
     }
 
-    // Insert student
+    // Insert student with CET details
     const [result] = await db.execute(
-      'INSERT INTO students (name, email, phone, program, progress_percentage) VALUES (?, ?, ?, ?, ?)',
-      [name, email, phone, program, 25]
+      'INSERT INTO students (name, email, cet_score, cet_rank, program, progress_percentage) VALUES (?, ?, ?, ?, ?, ?)',
+      [name, email, cetScore || null, cetRank || null, program, 25]
     );
 
     // Create application record
     await db.execute(
-      'INSERT INTO applications (student_id, academic_year) VALUES (?, ?)',
-      [result.insertId, '2024-25']
+      'INSERT INTO applications (student_id, academic_year, entrance_score) VALUES (?, ?, ?)',
+      [result.insertId, '2024-25', cetScore || null]
     );
 
-    res.json({ 
+    res.status(200).json({ 
       success: true, 
       message: 'Application submitted successfully',
       studentId: result.insertId 
     });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error('Application submission error:', error);
+    res.status(500).json({ 
+      success: false, 
+      error: 'Internal server error. Please try again later.' 
+    });
   }
 });
 
@@ -272,12 +283,30 @@ app.get('/api/students/search', async (req, res) => {
 
 // Error handling middleware
 app.use((error, req, res, next) => {
+  console.error('Server error:', error);
+  
   if (error instanceof multer.MulterError) {
     if (error.code === 'LIMIT_FILE_SIZE') {
       return res.status(400).json({ success: false, error: 'File too large' });
     }
+    return res.status(400).json({ success: false, error: 'File upload error' });
   }
-  res.status(500).json({ success: false, error: error.message });
+  
+  // Ensure we always return JSON
+  if (!res.headersSent) {
+    res.status(500).json({ 
+      success: false, 
+      error: 'Internal server error' 
+    });
+  }
+});
+
+// Handle 404 for API routes
+app.use('/api/*', (req, res) => {
+  res.status(404).json({ 
+    success: false, 
+    error: 'API endpoint not found' 
+  });
 });
 
 // Serve frontend

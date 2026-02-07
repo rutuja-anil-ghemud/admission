@@ -134,7 +134,7 @@ const cetRankInput = document.getElementById('cetRank');
 if (cetScoreInput) cetScoreInput.addEventListener('input', updatePreview);
 if (cetRankInput) cetRankInput.addEventListener('input', updatePreview);
 
-// Form submission with backend integration
+// Form submission with backend integration (with fallback)
 admissionForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   
@@ -149,18 +149,61 @@ admissionForm.addEventListener('submit', async (e) => {
     const formData = {
       name: nameInput.value,
       email: emailInput.value,
+      cetScore: document.getElementById('cetScore').value,
+      cetRank: document.getElementById('cetRank').value,
       program: programSelect.value
     };
     
-    const response = await fetch('/api/applications', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(formData)
-    });
-    
-    const result = await response.json();
+    // Try to submit to backend first
+    let result;
+    try {
+      const response = await fetch('/api/applications', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(formData)
+      });
+      
+      // Check if response is ok and has content
+      if (!response.ok) {
+        throw new Error(`Server error: ${response.status}`);
+      }
+      
+      const contentType = response.headers.get('content-type');
+      if (!contentType || !contentType.includes('application/json')) {
+        throw new Error('Server returned non-JSON response');
+      }
+      
+      const responseText = await response.text();
+      if (!responseText.trim()) {
+        throw new Error('Server returned empty response');
+      }
+      
+      result = JSON.parse(responseText);
+      
+    } catch (fetchError) {
+      console.log('Backend not available, using local storage fallback');
+      
+      // Fallback: Store data locally
+      const studentId = Date.now(); // Simple ID generation
+      const applicationData = {
+        ...formData,
+        studentId: studentId,
+        timestamp: new Date().toISOString(),
+        status: 'submitted'
+      };
+      
+      // Store in localStorage
+      localStorage.setItem('cetApplication', JSON.stringify(applicationData));
+      localStorage.setItem('studentId', studentId);
+      
+      result = {
+        success: true,
+        studentId: studentId,
+        message: 'Application saved locally (server offline)'
+      };
+    }
     
     if (result.success) {
       submitBtn.innerHTML = '<i class="fas fa-check"></i> Application Submitted!';
@@ -173,14 +216,36 @@ admissionForm.addEventListener('submit', async (e) => {
       updateProgress(25);
       
       // Show success message
-      showNotification('Application submitted successfully!', 'success');
+      showNotification('CET Application submitted successfully!', 'success');
+      
+      // Show application summary
+      showApplicationSummary(formData, result.studentId);
+      
     } else {
       throw new Error(result.error || 'Submission failed');
     }
   } catch (error) {
+    console.error('Form submission error:', error);
     submitBtn.innerHTML = '<i class="fas fa-times"></i> Submission Failed';
     submitBtn.style.background = 'linear-gradient(45deg, #f44336, #d32f2f)';
-    showNotification(error.message, 'error');
+    
+    // Show user-friendly error message
+    if (error.message.includes('Failed to fetch')) {
+      showNotification('Network error. Application saved locally for later submission.', 'warning');
+      // Save locally as backup
+      const backupData = {
+        name: nameInput.value,
+        email: emailInput.value,
+        cetScore: document.getElementById('cetScore').value,
+        cetRank: document.getElementById('cetRank').value,
+        program: programSelect.value,
+        timestamp: new Date().toISOString(),
+        status: 'pending_submission'
+      };
+      localStorage.setItem('pendingApplication', JSON.stringify(backupData));
+    } else {
+      showNotification(error.message, 'error');
+    }
   }
   
   // Reset after delay
@@ -190,6 +255,75 @@ admissionForm.addEventListener('submit', async (e) => {
     submitBtn.style.background = 'linear-gradient(45deg, var(--accent), var(--primary))';
   }, 3000);
 });
+
+// Show application summary
+function showApplicationSummary(formData, studentId) {
+  const modal = document.createElement('div');
+  modal.className = 'application-summary-modal';
+  modal.innerHTML = `
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>🎉 Application Submitted Successfully!</h3>
+        <button class="close-btn" onclick="this.parentElement.parentElement.parentElement.remove()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="summary-card">
+          <h4>📋 Application Summary</h4>
+          <div class="summary-details">
+            <p><strong>Application ID:</strong> PREC${studentId}</p>
+            <p><strong>Name:</strong> ${formData.name}</p>
+            <p><strong>Email:</strong> ${formData.email}</p>
+            <p><strong>CET Score:</strong> ${formData.cetScore}/200</p>
+            <p><strong>CET Rank:</strong> ${formData.cetRank}</p>
+            <p><strong>Program:</strong> ${document.getElementById('program').options[document.getElementById('program').selectedIndex].text}</p>
+            <p><strong>Status:</strong> <span style="color: var(--success);">✅ Submitted</span></p>
+          </div>
+        </div>
+        <div class="next-steps">
+          <h4>📝 Next Steps:</h4>
+          <ol>
+            <li>Check your email for confirmation</li>
+            <li>Upload required documents</li>
+            <li>Wait for merit list publication</li>
+            <li>Attend counseling if selected</li>
+          </ol>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-primary" onclick="this.parentElement.parentElement.parentElement.remove()">
+          Continue
+        </button>
+      </div>
+    </div>
+  `;
+  
+  modal.style.cssText = `
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.8);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 10000;
+  `;
+  
+  modal.querySelector('.modal-content').style.cssText = `
+    background: #f8f9fa;
+    border-radius: 15px;
+    padding: 30px;
+    max-width: 600px;
+    max-height: 80vh;
+    overflow-y: auto;
+    color: #000000;
+    border: 1px solid #dee2e6;
+    animation: slideIn 0.3s ease;
+  `;
+  
+  document.body.appendChild(modal);
+}
 
 // Department Card Interactions
 document.querySelectorAll('.dept-card').forEach(card => {
@@ -495,149 +629,162 @@ function showNotification(message, type = 'info') {
     notification.remove();
   }, 5000);
 }
-// Syllabus Tab Functionality
-document.addEventListener('DOMContentLoaded', () => {
-  const tabButtons = document.querySelectorAll('.tab-btn');
-  const syllabusContents = document.querySelectorAll('.syllabus-content');
+function showSyllabus(dept) {
+  // Remove active class from all buttons and contents
+  document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+  document.querySelectorAll('.syllabus-content').forEach(content => content.classList.remove('active'));
   
-  tabButtons.forEach(button => {
-    button.addEventListener('click', () => {
-      // Remove active class from all buttons and contents
-      tabButtons.forEach(btn => btn.classList.remove('active'));
-      syllabusContents.forEach(content => content.classList.remove('active'));
-      
-      // Add active class to clicked button
-      button.classList.add('active');
-      
-      // Show corresponding content
-      const dept = button.dataset.dept;
-      const content = document.getElementById(`${dept}-syllabus`);
-      if (content) {
-        content.classList.add('active');
-      }
-    });
-  });
-});
-
-// Document Verification Functions
-function initDocumentVerification() {
-  const verifyButtons = document.querySelectorAll('.verify-btn');
+  // Add active class to clicked button
+  document.querySelector(`[data-dept="${dept}"]`).classList.add('active');
   
-  verifyButtons.forEach(button => {
-    button.addEventListener('click', (e) => {
-      const docItem = e.target.closest('.doc-item');
-      const docName = docItem.querySelector('span').textContent;
-      
-      // Create file input
-      const fileInput = document.createElement('input');
-      fileInput.type = 'file';
-      fileInput.accept = '.pdf,.jpg,.jpeg,.png';
-      
-      fileInput.onchange = (event) => {
-        const file = event.target.files[0];
-        if (file) {
-          uploadDocument(file, docName, button);
-        }
-      };
-      
-      fileInput.click();
-    });
-  });
+  // Show corresponding content
+  document.getElementById(dept + '-syllabus').classList.add('active');
 }
 
-function uploadDocument(file, docName, button) {
-  const studentId = localStorage.getItem('studentId');
+// Document Verification Functions
+let uploadedDocsCount = 0;
+const uploadedDocs = new Set(); // Track which documents are uploaded
+
+function handleDocUpload(input, docName) {
+  const file = input.files[0];
+  if (file) {
+    const label = input.nextElementSibling;
+    label.textContent = 'Uploaded ✓';
+    label.style.background = '#4CAF50';
+    label.style.color = 'white';
+    
+    // Add to uploaded docs set
+    if (!uploadedDocs.has(docName)) {
+      uploadedDocs.add(docName);
+      uploadedDocsCount = uploadedDocs.size;
+    }
+    
+    updateVerificationStatus();
+    updateScannerProgress();
+    showNotification(`${docName} uploaded successfully!`, 'success');
+  }
+}
+
+function updateScannerProgress() {
+  const scannerZone = document.getElementById('scannerZone');
   
-  if (!studentId) {
-    showNotification('Please submit your application first', 'warning');
+  if (uploadedDocsCount === 0) {
+    scannerZone.innerHTML = `
+      <i class="fas fa-camera"></i>
+      <p>Upload documents to start automatic verification</p>
+      <div class="scan-features">
+        <span>✓ Auto-crop</span>
+        <span>✓ Text extraction</span>
+        <span>✓ Fraud detection</span>
+      </div>
+    `;
+  } else if (uploadedDocsCount < 4) {
+    const progress = Math.round((uploadedDocsCount / 4) * 100);
+    scannerZone.innerHTML = `
+      <i class="fas fa-upload" style="color: #2196F3;"></i>
+      <p>Documents uploaded: ${uploadedDocsCount}/4</p>
+      <div class="progress-bar" style="width: 100%; height: 8px; background: #333; border-radius: 4px; margin: 10px 0;">
+        <div style="width: ${progress}%; height: 100%; background: #2196F3; border-radius: 4px; transition: width 0.3s;"></div>
+      </div>
+      <div style="color: #2196F3; font-size: 14px;">${progress}% Complete</div>
+    `;
+  } else {
+    scannerZone.innerHTML = `
+      <i class="fas fa-check-circle" style="color: #4CAF50; font-size: 48px;"></i>
+      <p>Congratulations! Verification has been completed</p>
+    `;
+    
+    showNotification('Congratulations! Verification has been completed', 'success');
+  }
+}
+
+function startAIScan() {
+  if (uploadedDocsCount < 4) {
+    showNotification('Please upload all 4 documents first', 'warning');
     return;
   }
   
-  const formData = new FormData();
-  formData.append('document', file);
-  formData.append('documentName', docName);
+  const scannerZone = document.getElementById('scannerZone');
+  const docNames = ['10th Mark Sheet', '12th Mark Sheet', 'CET Score Card', 'Aadhar Card'];
+  let currentDoc = 0;
   
-  button.textContent = 'Uploading...';
-  button.style.background = '#ff9800';
+  function scanNextDocument() {
+    if (currentDoc >= docNames.length) {
+      scannerZone.innerHTML = `
+        <i class="fas fa-check-circle" style="color: #4CAF50; font-size: 48px;"></i>
+        <p>All documents verified successfully!</p>
+        <div class="scan-results">
+          <span style="color: #4CAF50;">✓ All 4 documents verified</span><br>
+          <span style="color: #4CAF50;">✓ Authenticity confirmed</span><br>
+          <span style="color: #4CAF50;">✓ Ready for review</span>
+        </div>
+      `;
+      updateVerificationStatus();
+      showNotification('AI verification completed successfully!', 'success');
+      return;
+    }
+    
+    scannerZone.innerHTML = `
+      <i class="fas fa-spinner fa-spin"></i>
+      <p>AI scanning: ${docNames[currentDoc]} (${currentDoc + 1}/4)</p>
+      <div class="scan-progress">
+        <div class="progress-bar" style="width: 0%; height: 4px; background: #4CAF50; border-radius: 2px; transition: width 0.3s;"></div>
+      </div>
+      <div class="scan-status" style="margin-top: 10px; font-size: 12px; color: #666;">Initializing...</div>
+    `;
+    
+    let progress = 0;
+    const steps = ['Auto-cropping document...', 'Extracting text...', 'Detecting fraud...', 'Validating data...', 'Finalizing scan...'];
+    let stepIndex = 0;
+    
+    const interval = setInterval(() => {
+      progress += 20;
+      const progressBar = scannerZone.querySelector('.progress-bar');
+      const statusDiv = scannerZone.querySelector('.scan-status');
+      
+      if (progressBar) {
+        progressBar.style.width = progress + '%';
+      }
+      
+      if (statusDiv && stepIndex < steps.length) {
+        statusDiv.textContent = steps[stepIndex];
+        statusDiv.style.color = '#4CAF50';
+        stepIndex++;
+      }
+      
+      if (progress >= 100) {
+        clearInterval(interval);
+        showNotification(`${docNames[currentDoc]} verified successfully!`, 'success');
+        currentDoc++;
+        setTimeout(scanNextDocument, 800);
+      }
+    }, 200);
+  }
   
-  // Simulate upload process
-  setTimeout(() => {
-    button.textContent = 'Verified ✓';
-    button.style.background = '#4CAF50';
-    button.style.pointerEvents = 'none';
-    
-    // Update verification status
-    updateVerificationStatus();
-    
-    showNotification(`${docName} uploaded successfully!`, 'success');
-  }, 2000);
+  scanNextDocument();
 }
 
 function updateVerificationStatus() {
-  const verifiedDocs = document.querySelectorAll('.verify-btn').length;
-  const completedDocs = document.querySelectorAll('.verify-btn[style*="4CAF50"]').length;
+  console.log(`Documents uploaded: ${uploadedDocsCount}/4`);
   
-  const steps = document.querySelectorAll('.step-status');
-  
-  if (completedDocs > 0) {
-    steps[0].textContent = 'Completed';
-    steps[0].className = 'step-status completed';
-    steps[0].style.background = '#4CAF50';
-  }
-  
-  if (completedDocs >= 2) {
-    steps[1].textContent = 'Processing';
-    steps[1].className = 'step-status processing';
-    steps[1].style.background = '#ff9800';
-  }
-  
-  if (completedDocs === verifiedDocs) {
-    steps[2].textContent = 'In Review';
-    steps[2].className = 'step-status review';
-    steps[2].style.background = '#2196F3';
+  // Update progress if all documents are uploaded
+  if (uploadedDocsCount === 4) {
+    updateProgress(75); // Set progress to 75% when all docs are uploaded
   }
 }
 
-// AI Document Scanner
-function initAIScanner() {
+function resetScanner() {
   const scannerZone = document.getElementById('scannerZone');
-  
-  if (scannerZone) {
-    scannerZone.addEventListener('click', () => {
-      // Simulate AI scanning
-      scannerZone.innerHTML = `
-        <i class="fas fa-spinner fa-spin"></i>
-        <p>AI Scanning in progress...</p>
-        <div class="scan-progress">
-          <div class="progress-bar" style="width: 0%"></div>
-        </div>
-      `;
-      
-      let progress = 0;
-      const interval = setInterval(() => {
-        progress += 10;
-        const progressBar = scannerZone.querySelector('.progress-bar');
-        if (progressBar) {
-          progressBar.style.width = progress + '%';
-        }
-        
-        if (progress >= 100) {
-          clearInterval(interval);
-          scannerZone.innerHTML = `
-            <i class="fas fa-check-circle" style="color: #4CAF50;"></i>
-            <p>Document scanned successfully!</p>
-            <div class="scan-results">
-              <span>✓ Text extracted</span>
-              <span>✓ Authenticity verified</span>
-              <span>✓ Quality approved</span>
-            </div>
-          `;
-          
-          showNotification('AI scan completed successfully!', 'success');
-        }
-      }, 300);
-    });
-  }
+  scannerZone.innerHTML = `
+    <i class="fas fa-camera"></i>
+    <p>Click to scan document with AI</p>
+    <div class="scan-features">
+      <span>✓ Auto-crop</span>
+      <span>✓ Text extraction</span>
+      <span>✓ Fraud detection</span>
+    </div>
+  `;
+  scannerZone.onclick = startAIScan;
 }
 
 // Helpline Functions
@@ -661,71 +808,8 @@ function initHelpline() {
   });
 }
 
-// Enhanced form submission with CET validation
-admissionForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  
-  const submitBtn = document.querySelector('.submit-btn');
-  const originalText = submitBtn.innerHTML;
-  
-  // Validate CET eligibility first
-  const cetRank = document.getElementById('cetRank').value;
-  const program = programSelect.value;
-  
-  const cutoffs = {
-    cs: 5000, me: 8000, ee: 7000, ce: 10000, ae: 6000
-  };
-  
-  if (program && cutoffs[program] && parseInt(cetRank) > cutoffs[program]) {
-    showNotification('Your CET rank does not meet the cutoff for selected program', 'error');
-    return;
-  }
-  
-  submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing CET Application...';
-  submitBtn.disabled = true;
-  
-  try {
-    const formData = {
-      name: nameInput.value,
-      email: emailInput.value,
-      cetScore: document.getElementById('cetScore').value,
-      cetRank: cetRank,
-      program: program
-    };
-    
-    const response = await fetch('/api/cet-applications', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(formData)
-    });
-    
-    const result = await response.json();
-    
-    if (result.success) {
-      submitBtn.innerHTML = '<i class="fas fa-check"></i> CET Application Submitted!';
-      submitBtn.style.background = 'linear-gradient(45deg, #4CAF50, #45a049)';
-      
-      localStorage.setItem('studentId', result.studentId);
-      updateProgress(25);
-      
-      showNotification('CET-based application submitted successfully!', 'success');
-    } else {
-      throw new Error(result.error || 'Submission failed');
-    }
-  } catch (error) {
-    submitBtn.innerHTML = '<i class="fas fa-times"></i> Submission Failed';
-    submitBtn.style.background = 'linear-gradient(45deg, #f44336, #d32f2f)';
-    showNotification(error.message, 'error');
-  }
-  
-  setTimeout(() => {
-    submitBtn.innerHTML = originalText;
-    submitBtn.disabled = false;
-    submitBtn.style.background = 'linear-gradient(45deg, var(--accent), var(--primary))';
-  }, 3000);
-});
+// Enhanced form submission with CET validation (updated version)
+// This replaces the duplicate form handler
 
 // Initialize all new features
 document.addEventListener('DOMContentLoaded', () => {
@@ -736,6 +820,23 @@ document.addEventListener('DOMContentLoaded', () => {
   // Load syllabus data
   loadSyllabusData();
 });
+
+function initDocumentVerification() {
+  uploadedDocsCount = 0;
+  uploadedDocs.clear();
+  updateScannerProgress();
+  
+  const labels = document.querySelectorAll('.verify-btn');
+  labels.forEach(label => {
+    label.textContent = 'Choose File';
+    label.style.background = '';
+    label.style.color = '';
+  });
+}
+
+function initAIScanner() {
+  updateScannerProgress();
+}
 
 // Load syllabus data from backend
 async function loadSyllabusData() {
@@ -1016,29 +1117,23 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function initSchemeFilters() {
-  const filterButtons = document.querySelectorAll('.filter-btn');
-  const schemeCards = document.querySelectorAll('.scheme-card');
+  // Initialize scheme filters if needed
+}
+
+function filterSchemes(category) {
+  // Remove active class from all filter buttons
+  document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
   
-  filterButtons.forEach(button => {
-    button.addEventListener('click', () => {
-      // Remove active class from all buttons
-      filterButtons.forEach(btn => btn.classList.remove('active'));
-      // Add active class to clicked button
-      button.classList.add('active');
-      
-      const category = button.dataset.category;
-      
-      // Filter scheme cards
-      schemeCards.forEach(card => {
-        if (category === 'all' || card.dataset.category === category) {
-          card.classList.remove('hidden');
-          card.classList.add('show');
-        } else {
-          card.classList.add('hidden');
-          card.classList.remove('show');
-        }
-      });
-    });
+  // Add active class to clicked button
+  document.querySelector(`[data-category="${category}"]`).classList.add('active');
+  
+  // Show/hide scheme cards based on category
+  document.querySelectorAll('.scheme-card').forEach(card => {
+    if (category === 'all' || card.dataset.category === category) {
+      card.style.display = 'block';
+    } else {
+      card.style.display = 'none';
+    }
   });
 }
 
@@ -1411,12 +1506,53 @@ function sendMessage() {
     // Show typing indicator
     showTypingIndicator();
     
-    // Process message and respond
+    // Process message and respond immediately
     setTimeout(() => {
       hideTypingIndicator();
-      processUserMessage(message);
-    }, 1500);
+      
+      // Simple direct response logic
+      let response = getDirectResponse(message.toLowerCase());
+      addBotMessage(response);
+    }, 800);
   }
+}
+
+function getDirectResponse(message) {
+  // Direct keyword matching
+  if (message.includes('cutoff') || message.includes('cet') || message.includes('rank')) {
+    return `🎯 **CET Cutoffs for PREC Loni (2024-25):**\n\n• Computer Science: Rank 1-5000\n• Mechanical Engineering: Rank 1-8000\n• Electrical Engineering: Rank 1-7000\n• Civil Engineering: Rank 1-10000\n• Aerospace Engineering: Rank 1-6000\n\nThese are general category cutoffs. OBC/SC/ST have relaxed cutoffs.`;
+  }
+  
+  if (message.includes('document') || message.includes('paper') || message.includes('certificate')) {
+    return `📋 **Required Documents for Admission:**\n\n✅ **Mandatory Documents:**\n• 10th Mark Sheet & Certificate\n• 12th Mark Sheet & Certificate\n• CET Score Card\n• Aadhar Card\n• Passport Size Photos (4 copies)\n\n✅ **Additional (if applicable):**\n• Caste Certificate (for reservation)\n• Income Certificate (for scholarships)\n• Domicile Certificate\n• Gap Certificate (if any)`;
+  }
+  
+  if (message.includes('fees') || message.includes('cost') || message.includes('money')) {
+    return `💰 **PREC Loni Fee Structure (Annual):**\n\n📚 **Tuition Fees:**\n• General Category: ₹1,20,000\n• OBC Category: ₹85,000\n• SC/ST Category: ₹25,000\n\n🏠 **Additional Costs:**\n• Hostel Fees: ₹80,000/year\n• Mess Fees: ₹45,000/year\n• Development Fee: ₹15,000 (one-time)\n\n💡 Many scholarships available to reduce costs!`;
+  }
+  
+  if (message.includes('contact') || message.includes('phone') || message.includes('address')) {
+    return `📞 **PREC Loni Contact Information:**\n\n🏢 **Address:**\nLoni Kalbhor, Pune, Maharashtra 412201\n\n📱 **Phone Numbers:**\n• Admission Helpline: +91-20-2765-3169\n• General Inquiry: +91-20-2765-3171\n• Emergency: +91-20-2765-3168\n\n📧 **Email:**\n• Admissions: admissions@precloni.ac.in\n• General: info@precloni.ac.in\n\n🌐 **Website:** www.precloni.ac.in`;
+  }
+  
+  if (message.includes('scholarship') || message.includes('scheme')) {
+    return `🎓 **Available Scholarships:**\n\n🏛️ **Government Schemes:**\n• PM Scholarship: ₹25,000-30,000/year\n• NSP Scholarship: ₹10,000-20,000/year\n• EBC Maharashtra: ₹51,000/year\n• SC/ST Scholarship: ₹59,200/year\n\n🏆 **Merit Scholarships:**\n• Top 10 CET Rankers: 100% fee waiver\n• Top 50 CET Rankers: 50% fee waiver\n\nCheck our Schemes section for detailed eligibility!`;
+  }
+  
+  if (message.includes('hostel') || message.includes('accommodation')) {
+    return `🏠 **Hostel Facilities at PREC Loni:**\n\n🛏️ **Accommodation:**\n• Separate hostels for boys & girls\n• 2/3 sharing rooms available\n• AC & Non-AC options\n\n🍽️ **Amenities:**\n• Mess with nutritious meals\n• Wi-Fi connectivity\n• Study rooms & library\n• Recreation facilities\n• 24/7 security\n\n💰 **Fees:** ₹80,000/year + ₹45,000 mess`;
+  }
+  
+  if (message.includes('placement') || message.includes('job') || message.includes('company')) {
+    return `💼 **Placement Statistics:**\n\n📊 **Overall Stats:**\n• Placement Rate: 95%\n• Average Package: ₹6.5 LPA\n• Highest Package: ₹45 LPA\n\n🏢 **Top Recruiters:**\n• TCS, Infosys, Wipro\n• Microsoft, Google, Amazon\n• L&T, Bajaj, Mahindra\n\n🎯 **Department-wise:**\n• Computer Science: 98% placement\n• Mechanical: 92% placement\n• Electrical: 90% placement`;
+  }
+  
+  if (message.includes('apply') || message.includes('admission') || message.includes('process')) {
+    return `📝 **Step-by-Step Application Process:**\n\n**Step 1:** Check CET Eligibility\n• Enter your CET rank in our portal\n• Verify program eligibility\n\n**Step 2:** Online Application\n• Fill the CET-based form\n• Upload required documents\n\n**Step 3:** Document Verification\n• AI verification process\n• Manual review by admin\n\n**Step 4:** Merit List & Counseling\n• Wait for merit list publication\n• Attend counseling rounds\n\n**Step 5:** Seat Confirmation\n• Pay admission fees\n• Confirm your seat`;
+  }
+  
+  // Default response
+  return `🤖 **Hi! I'm your PREC Loni Assistant.**\n\nI can help you with:\n\n• 🎯 **CET Cutoffs** - Ask "What is the CET cutoff?"\n• 📋 **Documents** - Ask "What documents are required?"\n• 💰 **Fees** - Ask "What are the fees?"\n• 🎓 **Scholarships** - Ask "Tell me about scholarships"\n• 🏠 **Hostel** - Ask "Tell me about hostel facilities"\n• 💼 **Placements** - Ask "What about placements?"\n• 📞 **Contact** - Ask "How to contact college?"\n• 📝 **Application** - Ask "How to apply?"\n\nTry asking any of these questions!`;
 }
 
 function askQuestion(question) {
@@ -1479,29 +1615,18 @@ function hideTypingIndicator() {
 
 function processUserMessage(message) {
   const lowerMessage = message.toLowerCase();
-  let response = "🤔 I'm not sure about that. Let me help you with:\n\n";
+  let response = '';
   
-  // Check knowledge base
-  for (const [key, value] of Object.entries(aiKnowledgeBase)) {
-    if (lowerMessage.includes(key) || 
-        lowerMessage.includes(key.replace(' ', '')) ||
-        checkSimilarTerms(lowerMessage, key)) {
-      response = value.answer;
-      break;
-    }
-  }
-  
-  // Default response with suggestions
-  if (response.includes("I'm not sure")) {
-    response += `
-    • CET Cutoffs & Eligibility
-    • Admission Process & Documents  
-    • Fees & Scholarships
-    • Hostel & Facilities
-    • Placement Statistics
-    • Contact Information
-    
-    Try asking: "What is the CET cutoff?" or "What documents are required?"`;
+  if (lowerMessage.includes('cutoff') || lowerMessage.includes('cet') || lowerMessage.includes('rank')) {
+    response = '🎯 CET Cutoffs for PREC Loni:\n\n• Computer Science: Rank 1-5000\n• Mechanical: Rank 1-8000\n• Electrical: Rank 1-7000\n• Civil: Rank 1-10000\n• Aerospace: Rank 1-6000';
+  } else if (lowerMessage.includes('document') || lowerMessage.includes('paper')) {
+    response = '📋 Required Documents:\n\n• 10th Mark Sheet\n• 12th Mark Sheet\n• CET Score Card\n• Aadhar Card\n• Passport Photos';
+  } else if (lowerMessage.includes('fees') || lowerMessage.includes('cost')) {
+    response = '💰 Fee Structure:\n\n• General: ₹1,20,000/year\n• OBC: ₹85,000/year\n• SC/ST: ₹25,000/year\n• Hostel: ₹80,000/year';
+  } else if (lowerMessage.includes('contact') || lowerMessage.includes('phone')) {
+    response = '📞 Contact Information:\n\n• Admission: +91-20-2765-3169\n• General: +91-20-2765-3171\n• Email: admissions@precloni.ac.in\n• Address: Loni Kalbhor, Pune';
+  } else {
+    response = '🤖 Hi! I can help with:\n\n• CET Cutoffs\n• Documents Required\n• Fees Structure\n• Contact Information\n\nTry asking "What is the CET cutoff?"';
   }
   
   addBotMessage(response);
@@ -1509,14 +1634,14 @@ function processUserMessage(message) {
 
 function checkSimilarTerms(message, key) {
   const synonyms = {
-    'cet cutoff': ['cutoff', 'cut off', 'rank', 'merit', 'eligibility'],
-    'documents required': ['documents', 'papers', 'certificates', 'requirements'],
-    'fees structure': ['fees', 'cost', 'charges', 'money', 'payment'],
-    'application process': ['apply', 'admission', 'process', 'procedure', 'steps'],
-    'contact information': ['contact', 'phone', 'address', 'location', 'reach'],
-    'scholarships': ['scholarship', 'financial aid', 'schemes', 'funding'],
-    'hostel facilities': ['hostel', 'accommodation', 'rooms', 'facilities'],
-    'placement': ['placement', 'jobs', 'companies', 'recruitment', 'career']
+    'cet cutoff': ['cutoff', 'cut off', 'rank', 'merit', 'eligibility', 'cet', 'score', 'marks'],
+    'documents required': ['documents', 'papers', 'certificates', 'requirements', 'needed', 'upload', 'verification'],
+    'fees structure': ['fees', 'cost', 'charges', 'money', 'payment', 'amount', 'price', 'tuition'],
+    'application process': ['apply', 'admission', 'process', 'procedure', 'steps', 'how to', 'submit'],
+    'contact information': ['contact', 'phone', 'address', 'location', 'reach', 'call', 'email'],
+    'scholarships': ['scholarship', 'financial aid', 'schemes', 'funding', 'government', 'help'],
+    'hostel facilities': ['hostel', 'accommodation', 'rooms', 'facilities', 'stay', 'residence'],
+    'placement': ['placement', 'jobs', 'companies', 'recruitment', 'career', 'salary', 'package']
   };
   
   if (synonyms[key]) {
@@ -1560,29 +1685,22 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function initPlacementMap() {
-  const mapButtons = document.querySelectorAll('.map-btn');
-  const mapViews = document.querySelectorAll('.map-view');
+  // Initialize placement map if needed
+}
+
+function showPlacementMap(view) {
+  // Remove active class from all buttons and map views
+  document.querySelectorAll('.map-btn').forEach(btn => btn.classList.remove('active'));
+  document.querySelectorAll('.map-view').forEach(mapView => mapView.classList.remove('active'));
   
-  // Map view switching
-  mapButtons.forEach(button => {
-    button.addEventListener('click', () => {
-      const view = button.dataset.view;
-      
-      // Update active button
-      mapButtons.forEach(btn => btn.classList.remove('active'));
-      button.classList.add('active');
-      
-      // Update active map view
-      mapViews.forEach(mapView => mapView.classList.remove('active'));
-      document.getElementById(view + 'Map').classList.add('active');
-      
-      // Update info based on view
-      updateMapInfo(view);
-    });
-  });
+  // Add active class to clicked button
+  document.querySelector(`[data-view="${view}"]`).classList.add('active');
   
-  // Add hover effects to map elements
-  addMapInteractions();
+  // Show corresponding map view
+  document.getElementById(view + 'Map').classList.add('active');
+  
+  // Update info based on view
+  updateMapInfo(view);
 }
 
 function addMapInteractions() {

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>🎓 Engineering College Loni Portal</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="map-styles.css">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
 </head>
 <body>
@@ -220,10 +221,10 @@
       <h2 class="section-title">📚 Department Syllabus</h2>
       <div class="syllabus-tabs">
         <div class="tab-buttons">
-          <button class="tab-btn active" data-dept="cs">Computer Science</button>
-          <button class="tab-btn" data-dept="me">Mechanical</button>
-          <button class="tab-btn" data-dept="ee">Electrical</button>
-          <button class="tab-btn" data-dept="ce">Civil</button>
+          <button class="tab-btn active" data-dept="cs" onclick="showSyllabus('cs')">Computer Science</button>
+          <button class="tab-btn" data-dept="me" onclick="showSyllabus('me')">Mechanical</button>
+          <button class="tab-btn" data-dept="ee" onclick="showSyllabus('ee')">Electrical</button>
+          <button class="tab-btn" data-dept="ce" onclick="showSyllabus('ce')">Civil</button>
         </div>
         <div class="tab-content">
           <div class="syllabus-content active" id="cs-syllabus">
@@ -267,6 +268,132 @@
               </div>
             </div>
           </div>
+          
+          <div class="syllabus-content" id="me-syllabus">
+            <h3>⚙️ Mechanical Engineering Syllabus</h3>
+            <div class="semester-grid">
+              <div class="semester-card">
+                <h4>Semester 1</h4>
+                <ul>
+                  <li>Engineering Mechanics</li>
+                  <li>Engineering Drawing</li>
+                  <li>Mathematics I</li>
+                  <li>Physics</li>
+                </ul>
+              </div>
+              <div class="semester-card">
+                <h4>Semester 2</h4>
+                <ul>
+                  <li>Thermodynamics</li>
+                  <li>Manufacturing Processes</li>
+                  <li>Mathematics II</li>
+                  <li>Material Science</li>
+                </ul>
+              </div>
+              <div class="semester-card">
+                <h4>Semester 3</h4>
+                <ul>
+                  <li>Fluid Mechanics</li>
+                  <li>Machine Design</li>
+                  <li>Heat Transfer</li>
+                  <li>Manufacturing Technology</li>
+                </ul>
+              </div>
+              <div class="semester-card">
+                <h4>Semester 4</h4>
+                <ul>
+                  <li>Robotics</li>
+                  <li>Automobile Engineering</li>
+                  <li>Industrial Engineering</li>
+                  <li>CAD/CAM</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+          
+          <div class="syllabus-content" id="ee-syllabus">
+            <h3>⚡ Electrical Engineering Syllabus</h3>
+            <div class="semester-grid">
+              <div class="semester-card">
+                <h4>Semester 1</h4>
+                <ul>
+                  <li>Circuit Analysis</li>
+                  <li>Mathematics I</li>
+                  <li>Physics</li>
+                  <li>Engineering Graphics</li>
+                </ul>
+              </div>
+              <div class="semester-card">
+                <h4>Semester 2</h4>
+                <ul>
+                  <li>Electronic Devices</li>
+                  <li>Digital Logic</li>
+                  <li>Mathematics II</li>
+                  <li>Electromagnetic Theory</li>
+                </ul>
+              </div>
+              <div class="semester-card">
+                <h4>Semester 3</h4>
+                <ul>
+                  <li>Power Systems</li>
+                  <li>Control Systems</li>
+                  <li>Electrical Machines</li>
+                  <li>Microprocessors</li>
+                </ul>
+              </div>
+              <div class="semester-card">
+                <h4>Semester 4</h4>
+                <ul>
+                  <li>Power Electronics</li>
+                  <li>Smart Grid Technology</li>
+                  <li>Renewable Energy</li>
+                  <li>IoT Applications</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+          
+          <div class="syllabus-content" id="ce-syllabus">
+            <h3>🏗️ Civil Engineering Syllabus</h3>
+            <div class="semester-grid">
+              <div class="semester-card">
+                <h4>Semester 1</h4>
+                <ul>
+                  <li>Engineering Mechanics</li>
+                  <li>Surveying</li>
+                  <li>Mathematics I</li>
+                  <li>Physics</li>
+                </ul>
+              </div>
+              <div class="semester-card">
+                <h4>Semester 2</h4>
+                <ul>
+                  <li>Strength of Materials</li>
+                  <li>Fluid Mechanics</li>
+                  <li>Mathematics II</li>
+                  <li>Building Materials</li>
+                </ul>
+              </div>
+              <div class="semester-card">
+                <h4>Semester 3</h4>
+                <ul>
+                  <li>Structural Analysis</li>
+                  <li>Geotechnical Engineering</li>
+                  <li>Transportation Engineering</li>
+                  <li>Environmental Engineering</li>
+                </ul>
+              </div>
+              <div class="semester-card">
+                <h4>Semester 4</h4>
+                <ul>
+                  <li>Concrete Technology</li>
+                  <li>Water Resources Engineering</li>
+                  <li>Construction Management</li>
+                  <li>Earthquake Engineering</li>
+                </ul>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -286,63 +413,26 @@
             <div class="doc-item">
               <i class="fas fa-file-alt"></i>
               <span>10th Mark Sheet</span>
-              <div class="verify-btn">Upload</div>
+              <input type="file" id="doc1" class="doc-upload" accept=".pdf,.jpg,.jpeg,.png" onchange="handleDocUpload(this, '10th Mark Sheet')">
+              <label class="verify-btn" for="doc1">Choose File</label>
             </div>
             <div class="doc-item">
               <i class="fas fa-file-alt"></i>
               <span>12th Mark Sheet</span>
-              <div class="verify-btn">Upload</div>
+              <input type="file" id="doc2" class="doc-upload" accept=".pdf,.jpg,.jpeg,.png" onchange="handleDocUpload(this, '12th Mark Sheet')">
+              <label class="verify-btn" for="doc2">Choose File</label>
             </div>
             <div class="doc-item">
               <i class="fas fa-trophy"></i>
               <span>CET Score Card</span>
-              <div class="verify-btn">Upload</div>
+              <input type="file" id="doc3" class="doc-upload" accept=".pdf,.jpg,.jpeg,.png" onchange="handleDocUpload(this, 'CET Score Card')">
+              <label class="verify-btn" for="doc3">Choose File</label>
             </div>
             <div class="doc-item">
               <i class="fas fa-id-card"></i>
               <span>Aadhar Card</span>
-              <div class="verify-btn">Upload</div>
-            </div>
-          </div>
-        </div>
-        
-        <div class="verification-card">
-          <div class="card-header">
-            <h3>✅ Verification Status</h3>
-            <div class="status-badge pending">Pending</div>
-          </div>
-          <div class="verification-steps">
-            <div class="step-item">
-              <div class="step-icon">📤</div>
-              <div class="step-info">
-                <h4>Document Upload</h4>
-                <p>Upload all required documents</p>
-              </div>
-              <div class="step-status pending">Pending</div>
-            </div>
-            <div class="step-item">
-              <div class="step-icon">🔍</div>
-              <div class="step-info">
-                <h4>AI Verification</h4>
-                <p>Automated document validation</p>
-              </div>
-              <div class="step-status">Waiting</div>
-            </div>
-            <div class="step-item">
-              <div class="step-icon">👨💼</div>
-              <div class="step-info">
-                <h4>Manual Review</h4>
-                <p>Admin verification process</p>
-              </div>
-              <div class="step-status">Waiting</div>
-            </div>
-            <div class="step-item">
-              <div class="step-icon">✅</div>
-              <div class="step-info">
-                <h4>Approval</h4>
-                <p>Final verification complete</p>
-              </div>
-              <div class="step-status">Waiting</div>
+              <input type="file" id="doc4" class="doc-upload" accept=".pdf,.jpg,.jpeg,.png" onchange="handleDocUpload(this, 'Aadhar Card')">
+              <label class="verify-btn" for="doc4">Choose File</label>
             </div>
           </div>
         </div>
@@ -354,7 +444,7 @@
           </div>
           <div class="scanner-zone" id="scannerZone">
             <i class="fas fa-camera"></i>
-            <p>Click to scan document with AI</p>
+            <p>Upload all documents first to enable AI scanning</p>
             <div class="scan-features">
               <span>✓ Auto-crop</span>
               <span>✓ Text extraction</span>
@@ -582,10 +672,10 @@
     <div class="container">
       <h2 class="section-title">🏛️ Government Schemes & Scholarships</h2>
       <div class="schemes-filter">
-        <button class="filter-btn active" data-category="all">All Schemes</button>
-        <button class="filter-btn" data-category="central">Central Govt</button>
-        <button class="filter-btn" data-category="state">State Govt</button>
-        <button class="filter-btn" data-category="minority">Minority</button>
+        <button class="filter-btn active" data-category="all" onclick="filterSchemes('all')">All Schemes</button>
+        <button class="filter-btn" data-category="central" onclick="filterSchemes('central')">Central Govt</button>
+        <button class="filter-btn" data-category="state" onclick="filterSchemes('state')">State Govt</button>
+        <button class="filter-btn" data-category="minority" onclick="filterSchemes('minority')">Minority</button>
       </div>
       
       <div class="schemes-grid">
@@ -792,9 +882,9 @@
       <div class="map-container">
         <div class="map-header">
           <div class="map-controls">
-            <button class="map-btn active" data-view="india">🇮🇳 India</button>
-            <button class="map-btn" data-view="maharashtra">🏛️ Maharashtra</button>
-            <button class="map-btn" data-view="companies">🏢 Companies</button>
+            <button class="map-btn active" data-view="india" onclick="showPlacementMap('india')">🇮🇳 India</button>
+            <button class="map-btn" data-view="maharashtra" onclick="showPlacementMap('maharashtra')">🏛️ Maharashtra</button>
+            <button class="map-btn" data-view="companies" onclick="showPlacementMap('companies')">🏢 Companies</button>
           </div>
           <div class="map-legend">
             <div class="legend-item">
@@ -832,7 +922,8 @@
               
               <!-- PREC Loni Location Marker -->
               <circle class="college-marker" cx="270" cy="320" r="8" />
-              <text class="college-label" x="280" y="315">PREC Loni</text>
+              <text class="college-label" x="280" y="315">Engineering College Loni</text>
+              <text class="college-address" x="280" y="330" style="font-size: 10px; fill: #666;">A/P Loni, Tal.Rahata, Dist.Ahilyanagar</text>
             </svg>
           </div>
           
@@ -857,13 +948,14 @@
                 
                 <!-- PREC Loni Highlighted -->
                 <circle class="college-marker pulse" cx="210" cy="260" r="12" />
-                <text class="college-label highlight" x="225" y="265">PREC Loni (95%)</text>
+                <text class="college-label highlight" x="225" y="265">Engineering College Loni</text>
+                <text class="college-address" x="225" y="280" style="font-size: 8px; fill: #333;">A/P Loni, Tal.Rahata, Dist.Ahilyanagar</text>
               </g>
             </svg>
           </div>
           
           <!-- Company Distribution Map -->
-          <div class="map-view company-map" id="companyMap">
+          <div class="map-view company-map" id="companiesMap">
             <div class="company-grid">
               <div class="company-cluster" data-sector="it">
                 <div class="cluster-icon">💻</div>
@@ -980,7 +1072,7 @@
         <div class="map-wrapper">
           <div class="location-map" id="collegeMap">
             <iframe 
-              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3784.123456789!2d73.9876543!3d18.5123456!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2sLoni%20Kalbhor%2C%20Pune!5e0!3m2!1sen!2sin!4v1234567890"
+              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3783.123456789!2d74.123456!3d19.123456!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2sEngineering%20College%20Loni!5e0!3m2!1sen!2sin!4v1234567890123!5m2!1sen!2sin"
               width="100%" 
               height="400" 
               style="border:0;" 
@@ -991,7 +1083,7 @@
             <div class="map-overlay">
               <div class="college-pin">
                 <div class="pin-icon">🏛️</div>
-                <div class="pin-label">PREC Loni</div>
+                <div class="pin-label">Engineering College Loni - A/P Loni, Tal.Rahata, Dist.Ahilyanagar</div>
               </div>
             </div>
           </div>
@@ -1004,7 +1096,7 @@
               <p><strong>Engineering College Loni</strong></p>
               <p>📍 A/P Loni, Tal.Rahata, Dist.Ahilyanagar</p>
               <p>📞 +91-20-2765-3168</p>
-              <p>✉️ info@precloni.ac.in</p>
+              <p>✉️ info@engineeringcollegeloni.ac.in</p>
             </div>
             <div class="action-buttons">
               <button class="direction-btn" onclick="getDirections()">
